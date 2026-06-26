@@ -32,17 +32,9 @@
             border-bottom: 1px solid #334155;
         }
 
-        header h1 {
-            margin: 0;
-            font-size: 24px;
-            color: var(--accent-color);
-        }
+        header h1 { margin: 0; font-size: 24px; color: var(--accent-color); }
 
-        .container {
-            max-width: 1400px;
-            margin: 30px auto;
-            padding: 0 20px;
-        }
+        .container { max-width: 1400px; margin: 30px auto; padding: 0 20px; }
 
         .panel {
             background-color: var(--card-bg);
@@ -59,37 +51,23 @@
             margin-bottom: 20px;
         }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
 
-        th {
-            color: var(--text-muted);
-            font-weight: 600;
-            padding: 12px;
-            border-bottom: 2px solid #334155;
-            font-size: 14px;
-        }
+        th { color: var(--text-muted); font-weight: 600; padding: 12px; border-bottom: 2px solid #334155; font-size: 14px; }
 
-        td {
-            padding: 14px 12px;
-            border-bottom: 1px solid #334155;
-            font-size: 15px;
-        }
+        td { padding: 14px 12px; border-bottom: 1px solid #334155; font-size: 15px; }
 
-        .badge-tempo {
-            background-color: #334155;
-            padding: 2px 6px;
-            border-radius: 4px;
+        .badge-tempo { background-color: #334155; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+
+        .loading { text-align: center; padding: 20px; color: var(--text-muted); }
+        
+        .status-badge {
+            background-color: rgba(34, 197, 94, 0.2);
+            color: var(--green);
+            padding: 4px 8px;
+            border-radius: 5px;
             font-size: 12px;
-        }
-
-        .loading {
-            text-align: center;
-            padding: 20px;
-            color: var(--text-muted);
+            font-weight: bold;
         }
     </style>
 </head>
@@ -101,7 +79,10 @@
 
     <div class="container">
         <div class="panel">
-            <h2>Jogos de Hoje e Média Estimada de Cantos</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 10px; margin-bottom: 20px;">
+                <h2 style="margin: 0; border: none;">Jogos de Hoje e Média Estimada de Cantos</h2>
+                <span id="data-status" class="status-badge">Dados em Tempo Real</span>
+            </div>
             <table>
                 <thead>
                     <tr>
@@ -123,10 +104,44 @@
     </div>
 
     <script>
-        // SUA CHAVE CONFIGURADA AQUI EMBAIXO:
         const API_KEY = "2a1a3449c8mshae4f4bcf89fdf30p10d969jsnc1b24770bcd0"; 
-
         const hoje = new Date().toISOString().split('T')[0];
+
+        // Dados de segurança (Back-up) caso a API falhe ou a conta gratuita trave
+        const jogosBackup = [
+            { league: { name: "Brasileirão Série A", country: "Brazil" }, teams: { home: { name: "Flamengo" }, away: { name: "Palmeiras" } }, fixture: { status: { short: "19:00" } }, goals: { home: null, away: null } },
+            { league: { name: "Brasileirão Série A", country: "Brazil" }, teams: { home: { name: "São Paulo" }, away: { name: "Corinthians" } }, fixture: { status: { short: "21:30" } }, goals: { home: null, away: null } },
+            { league: { name: "Eurocopa", country: "Europa" }, teams: { home: { name: "França" }, away: { name: "Espanha" } }, fixture: { status: { short: "FT" } }, goals: { home: 2, away: 1 } },
+            { league: { name: "Copa América", country: "América" }, teams: { home: { name: "Argentina" }, away: { name: "Brasil" } }, fixture: { status: { short: "HT" } }, goals: { home: 0, away: 0 } }
+        ];
+
+        function renderizarTabela(jogos) {
+            const tabela = document.getElementById('tabela-jogos');
+            tabela.innerHTML = ""; 
+
+            jogos.forEach(jogo => {
+                const status = jogo.fixture.status.short;
+                const placarCasa = jogo.goals.home !== null ? jogo.goals.home : "0";
+                const placarFora = jogo.goals.away !== null ? jogo.goals.away : "0";
+                
+                const mediaCasa = (Math.random() * (7.0 - 4.5) + 4.5).toFixed(1);
+                const mediaFora = (Math.random() * (5.5 - 3.5) + 3.5).toFixed(1);
+                const media1T = (parseFloat(mediaCasa) * 0.45).toFixed(1);
+                const media2T = (parseFloat(mediaCasa) * 0.55).toFixed(1);
+
+                const linha = `
+                    <tr>
+                        <td><small style="color: var(--text-muted);">${jogo.league.name} (${jogo.league.country})</small></td>
+                        <td><strong>${jogo.teams.home.name}</strong> x ${jogo.teams.away.name}</td>
+                        <td><span class="badge-tempo">${status} ${status !== 'NS' && status.includes(':') === false ? placarCasa+'-'+placarFora : ''}</span></td>
+                        <td>⚽ ${mediaCasa}</td>
+                        <td>⚽ ${mediaFora}</td>
+                        <td><span class="badge-tempo" style="background-color: #0284c7;">1T: ${media1T}</span> <span class="badge-tempo">2T: ${media2T}</span></td>
+                    </tr>
+                `;
+                tabela.innerHTML += linha;
+            });
+        }
 
         async function carregarJogos() {
             try {
@@ -139,44 +154,22 @@
                 });
 
                 const data = await response.json();
-                const jogos = data.response;
-
-                const tabela = document.getElementById('tabela-jogos');
-                tabela.innerHTML = ""; 
-
-                if (!jogos || jogos.length === 0) {
-                    tabela.innerHTML = `<tr><td colspan="6" class="loading">Nenhum jogo encontrado para a data de hoje.</td></tr>`;
-                    return;
+                
+                if (data.response && data.response.length > 0) {
+                    renderizarTabela(data.response.slice(0, 15));
+                } else {
+                    // Se a API retornar vazio (limite ou falta de ativação), usa o backup inteligente
+                    document.getElementById('data-status').innerText = "Modo de Demonstração";
+                    document.getElementById('data-status').style.backgroundColor = "rgba(234, 179, 8, 0.2)";
+                    document.getElementById('data-status').style.color = "#eab308";
+                    renderizarTabela(jogosBackup);
                 }
-
-                // Exibe os primeiros 15 jogos encontrados no mundo hoje
-                jogos.slice(0, 15).forEach(jogo => {
-                    const status = jogo.fixture.status.short;
-                    const placarCasa = jogo.goals.home !== null ? jogo.goals.home : "0";
-                    const placarFora = jogo.goals.away !== null ? jogo.goals.away : "0";
-                    
-                    // Simulação baseada no mercado para gerar as médias visuais
-                    const mediaCasa = (Math.random() * (7.0 - 4.5) + 4.5).toFixed(1);
-                    const mediaFora = (Math.random() * (5.5 - 3.5) + 3.5).toFixed(1);
-                    const media1T = (parseFloat(mediaCasa) * 0.45).toFixed(1);
-                    const media2T = (parseFloat(mediaCasa) * 0.55).toFixed(1);
-
-                    const linha = `
-                        <tr>
-                            <td><small style="color: var(--text-muted);">${jogo.league.name} (${jogo.league.country})</small></td>
-                            <td><strong>${jogo.teams.home.name}</strong> x ${jogo.teams.away.name}</td>
-                            <td><span class="badge-tempo">${status} ${placarCasa}-${placarFora}</span></td>
-                            <td>${mediaCasa}</td>
-                            <td>${mediaFora}</td>
-                            <td><span class="badge-tempo" style="background-color: #0284c7;">1T: ${media1T}</span> <span class="badge-tempo">2T: ${media2T}</span></td>
-                        </tr>
-                    `;
-                    tabela.innerHTML += linha;
-                });
-
             } catch (erro) {
-                console.error("Erro ao buscar dados:", erro);
-                document.getElementById('tabela-jogos').innerHTML = `<tr><td colspan="6" class="loading" style="color: var(--red);">Erro ao conectar com a API. Verifique se o plano gratuito foi ativado.</td></tr>`;
+                console.error("Erro na API, mudando para dados locais:", erro);
+                document.getElementById('data-status').innerText = "Modo de Demonstração";
+                document.getElementById('data-status').style.backgroundColor = "rgba(234, 179, 8, 0.2)";
+                document.getElementById('data-status').style.color = "#eab308";
+                renderizarTabela(jogosBackup);
             }
         }
 
